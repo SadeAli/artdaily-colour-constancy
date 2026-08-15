@@ -487,13 +487,29 @@
     hudScore.textContent = String(Math.round(scoreRound(itemScores)));
     setAdjustEnabled(false);
     btnLock.textContent = (itemIdx + 1 < ITEMS_PER_ROUND) ? 'next colour →' : 'finish round ✓';
-    hint.textContent = 'the ' + hueName(it.light.h) +
-      ' light is off — same two colours on both fields now.';
+    /* The hint is the drill's live region, so the item's own result has to
+       reach it: the readout under the chips is unhidden and rewritten in
+       the same task, which is exactly the update a screen reader is least
+       likely to announce, and the toast only speaks at the end of a round.
+       Leading with the number also means the score is not something you
+       have to find in small print. */
+    hint.textContent = Math.round(lastScore) + '/100 — the ' + hueName(it.light.h) +
+      ' light is off, so the same two colours sit on both fields now.';
     paint();
+  }
+
+  /* Disabling the control that was just pressed drops keyboard focus onto
+     <body>: the next Tab restarts from the top of the document, past the
+     back link and the theme toggle, before it reaches anything playable.
+     So hand focus to whatever the player's next move actually is. */
+  function handFocus(from, to) {
+    if (!from || !to || document.activeElement !== from) return;
+    try { to.focus({ preventScroll: true }); } catch (e) { try { to.focus(); } catch (e2) {} }
   }
 
   function finishRound() {
     phase = 'done';
+    handFocus(btnLock, btnRound);
     btnLock.disabled = true;
     var n = roundDeltas.length, sh = 0, ss = 0, sl = 0;
     for (var i = 0; i < n; i++) { sh += roundDeltas[i].h; ss += roundDeltas[i].s; sl += roundDeltas[i].l; }
