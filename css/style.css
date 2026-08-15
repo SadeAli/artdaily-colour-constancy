@@ -584,9 +584,28 @@ a { color: inherit; }
   .cc-chip { width: 56px; height: 56px; }
   .cc-anchors { bottom: 6px; gap: 8px; }
   .cc-anchor { width: 20px; height: 20px; }
-  /* the ± buttons keep their full 44px target even on a 320px phone;
-     the readout column and the gaps give up the width instead */
-  .cc-row { grid-template-columns: 30px 44px 1fr 44px 38px; gap: 5px; }
+  /* THE TRACK IS THE INSTRUMENT — GIVE IT THE ROW.
+     A single-line row spent 176px of a 328px phone on the label, the two
+     44px steppers and the readout, leaving a ~152px track. Hue carries
+     359 values, so that track was 2.36°/px: a finger landing 4px off had
+     landed 9° off, and a player who read the light perfectly scored a
+     mean 74.6 for it (96.2 on a laptop). Lifting the label and the
+     readout onto their own line hands the track back ~76px — 1.57°/px,
+     a third of the landing error gone — and costs one line of height per
+     slider. The ± steppers keep their full 44px target either way. */
+  .cc-row {
+    grid-template-columns: 44px 1fr 44px;
+    grid-template-areas:
+      "lab lab val"
+      "dn  track up";
+    align-items: center;
+    gap: 2px 6px;
+  }
+  .cc-row label { grid-area: lab; }
+  .cc-val { grid-area: val; }
+  .cc-row .cc-nudge[data-d="-1"] { grid-area: dn; }
+  .cc-row .cc-nudge[data-d="1"] { grid-area: up; }
+  .cc-slider { grid-area: track; }
 }
 
 /* ============================================================

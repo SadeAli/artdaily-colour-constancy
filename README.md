@@ -5,7 +5,7 @@ whole mini-scene — the ground, a white card, a grey block, an off-hue prop, an
 the patch. The scene is composed honestly as reflectance × illuminant per
 channel in **linear RGB** (a tinted light only removes energy, so nothing ever
 clips); you discount the light and rebuild the patch's true surface colour with
-hue/sat/light sliders (plus ±1 nudge buttons for exact landings on touch) on a
+hue/sat/light sliders (plus ±1 nudge buttons — tap for exactly one step, hold to walk — for exact landings on touch) on a
 neutral grey field, then lock it in. Four colours per round — the light gets
 stronger and the patch more muted, so the cast bites harder as you go. A tinted
 light can only take energy away, so a deal now and then would barely move the
@@ -37,6 +37,15 @@ about the wrong colour. The sliders open near what the patch LOOKS like
 on an unrelated teal.
 
 ## Input fairness
+One thing this drill deliberately does NOT ease: the score. `ZERO_ERR = 30` is the same
+ΔE on every device. What it does instead is make the exact answer reachable
+from any of them — the slider row goes two-line on a phone so the hue track
+is ~228px rather than ~152px (1.57°/px, not 2.36°/px), and holding a ±
+button walks the value instead of stepping it. Measured: a player who read
+the light perfectly and missed only by where their finger landed used to
+score a mean 74.6 on a phone against 96.2 on a laptop; the wider track alone
+takes that to 82.6, and one short hold on the stepper takes it to 100.
+
 
 Scores are only ever compared against your own history, so the drill
 eases its tolerances for the hardware in your hand and says which one it

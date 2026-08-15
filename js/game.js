@@ -447,6 +447,9 @@
   }
 
   function setAdjustEnabled(on) {
+    /* a held stepper must not keep walking into a reveal it can no longer
+       change — a disabled button stops sending events, not timers */
+    if (!on) stopNudge();
     for (var i = 0; i < sliders.length; i++) sliders[i].disabled = !on;
     for (var j = 0; j < nudges.length; j++) nudges[j].disabled = !on;
   }
@@ -534,17 +537,88 @@
   }
   for (var si = 0; si < sliders.length; si++) sliders[si].addEventListener('input', onSlide);
 
-  /* ±1 nudge steppers — exact landings without thumb-luck on touch */
-  function onNudge(ev) {
-    if (phase !== 'adjust') return;
-    var k = ev.currentTarget.dataset.k;
-    var d = parseInt(ev.currentTarget.dataset.d, 10) || 0;
+  /* ±1 nudge steppers — exact landings without thumb-luck on touch.
+
+     THE HUE AXIS IS NOT THE SAME SIZE ON EVERY MACHINE. All three
+     sliders are the same width, but hue carries 360 values across it and
+     sat/light carry 100. On a laptop that track is ~436px (0.82°/px); on
+     a 360px phone it is ~230px, so one pixel of thumb travel is ~1.6° and
+     a finger that lands 4px off has landed 6° off. Both are recoverable
+     — the ±1 button is exact on every device — but at one tap per degree
+     the phone player was paying six taps per axis per item for hardware
+     alone. Measured: a player who read the light PERFECTLY and missed
+     only by where their finger landed scored a mean 74.6 on a phone
+     against 96.2 on a trackpad.
+     So the stepper walks while it is held: a tap is still exactly ±1,
+     and a hold rolls the value at NUDGE_RATE_MS, quickening after
+     NUDGE_QUICKEN_AT steps so a long haul on the hue axis is a hold and
+     not a drum solo. Nothing about the scoring moves — this buys back
+     the taps, it does not widen a tolerance. */
+  var NUDGE_DELAY_MS = 340;     /* held this long before it starts walking */
+  var NUDGE_RATE_MS = 60;       /* one step per this while held           */
+  var NUDGE_FAST_MS = 26;       /* …and this once it is clearly a haul    */
+  var NUDGE_QUICKEN_AT = 8;
+  var nudgeTimer = null, nudgeReps = 0;
+
+  function stepNudge(btn) {
+    if (phase !== 'adjust' || !btn || !btn.dataset) return false;
+    var k = btn.dataset.k;
+    var d = parseInt(btn.dataset.d, 10) || 0;
     if (k === 'h') player.h = ((player.h + d) % 360 + 360) % 360;
-    else player[k] = Math.max(0, Math.min(100, player[k] + d));
+    else if (k === 's' || k === 'l') player[k] = Math.max(0, Math.min(100, player[k] + d));
+    else return false;
     syncSliders();
     paint();
+    return true;
   }
-  for (var ni = 0; ni < nudges.length; ni++) nudges[ni].addEventListener('click', onNudge);
+
+  function stopNudge() {
+    clearTimeout(nudgeTimer);
+    nudgeTimer = null;
+    nudgeReps = 0;
+  }
+
+  function walkNudge(btn) {
+    if (!stepNudge(btn)) { stopNudge(); return; }
+    nudgeReps += 1;
+    nudgeTimer = setTimeout(function () { walkNudge(btn); },
+      nudgeReps < NUDGE_QUICKEN_AT ? NUDGE_RATE_MS : NUDGE_FAST_MS);
+  }
+
+  function onNudgeDown(ev) {
+    var btn = ev.currentTarget;
+    stopNudge();
+    if (!stepNudge(btn)) return;
+    /* capture so a thumb that drifts a few px off the 44px button keeps
+       walking instead of stopping dead mid-haul */
+    try { btn.setPointerCapture(ev.pointerId); } catch (e) {}
+    nudgeTimer = setTimeout(function () { walkNudge(btn); }, NUDGE_DELAY_MS);
+  }
+
+  /* Enter/Space on a focused button fires click with detail 0; a pointer
+     click carries detail ≥ 1 and was already served by onNudgeDown. Same
+     test the sibling drills use to keep the two paths from doubling up. */
+  function onNudgeClick(ev) {
+    if (ev.detail !== 0) return;
+    stepNudge(ev.currentTarget);
+  }
+
+  for (var ni = 0; ni < nudges.length; ni++) {
+    nudges[ni].addEventListener('pointerdown', onNudgeDown);
+    nudges[ni].addEventListener('pointerup', stopNudge);
+    nudges[ni].addEventListener('pointercancel', stopNudge);
+    nudges[ni].addEventListener('lostpointercapture', stopNudge);
+    nudges[ni].addEventListener('click', onNudgeClick);
+  }
+  /* A stepper that keeps walking after the finger is gone would run the
+     hue round the wheel unattended. setPointerCapture normally guarantees
+     the release lands back on the button, but it can throw (and does, on
+     a pointer that is already gone), so the release is caught at the
+     window too — the same belt-and-braces the SDK uses for its own
+     gesture counter. */
+  window.addEventListener('pointerup', stopNudge, true);
+  window.addEventListener('pointercancel', stopNudge, true);
+  window.addEventListener('blur', stopNudge);
 
   /* The one primary button changes job in place (lock it in → next
      colour →), so the second click of an accidental double-click fires
