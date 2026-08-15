@@ -142,9 +142,21 @@
      teach. The part lying across it is ordinary slider slop, which the
      ± buttons exist to fix and which is not the lesson. Price the first
      at full rate and the second at RESIDUAL_W of it. A perfect match is
-     still exactly 100, and copying what you see still collapses. */
+     still exactly 100.
+     And the along term is priced as a FRACTION OF THE CAST, not as a raw
+     ΔE. Priced raw, "just copy what you see" — the one error this drill
+     exists to correct — cost exactly the cast's own size, so on the
+     gentler deals it paid 100 × (1 − cast/30): 68/100 on item 1 and a
+     round mean of 50 for understanding nothing at all. Against the cast
+     itself, leaving the light in costs the same wherever the deal lands:
+     leave 20% of it in, lose 20 points; leave all of it in, score 0.
+     That is also the sentence the reveal leads with, so the number and
+     the lesson finally say the same thing. ALONG_ZERO_MIN caps how far
+     a very weak cast can amplify the term, so an answer that is a hair
+     from the truth can never be scored as though it were miles away. */
   var ZERO_ERR = 30;
   var RESIDUAL_W = 0.3;
+  var ALONG_ZERO_MIN = 12;
 
   function labSub(p, q) { return { L: p.L - q.L, a: p.a - q.a, b: p.b - q.b }; }
   function labDot(p, q) { return p.L * q.L + p.a * q.a + p.b * q.b; }
@@ -158,7 +170,10 @@
     if (!(vl > 1e-6)) return labLen(e); /* no cast to discount: plain distance */
     var along = labDot(e, v) / vl;
     var res = Math.sqrt(Math.max(0, labDot(e, e) - along * along));
-    var err = Math.sqrt(along * along + RESIDUAL_W * RESIDUAL_W * res * res);
+    /* the cast is its own zero point: all of the light left in = zero */
+    var zeroAlong = Math.min(ZERO_ERR, Math.max(vl, ALONG_ZERO_MIN));
+    var a = along * (ZERO_ERR / zeroAlong);
+    var err = Math.sqrt(a * a + RESIDUAL_W * RESIDUAL_W * res * res);
     return isFinite(err) ? err : ZERO_ERR;
   }
 
@@ -213,8 +228,11 @@
      to be worth playing. A tinted light only REMOVES energy, so some
      pairings barely bite — a yellow light on a patch holding almost no
      blue has nothing to take away, and the patch sits there unchanged.
-     Those deals teach nothing and hand a free 95 to "just copy what you
-     see", so we re-deal them (bounded; the strongest cast tried wins). */
+     A patch that never moves has no light to discount and nothing to
+     teach, so we re-deal those (bounded; the strongest cast tried wins).
+     The floor is about the LESSON being visible, not about the score:
+     what a copy pays is settled by constancyError, which prices the
+     light left in against the size of the cast rather than in raw ΔE. */
   var CAST_FLOOR = 6;
   var CAST_TRIES = 12;
 
@@ -528,7 +546,17 @@
   }
   for (var ni = 0; ni < nudges.length; ni++) nudges[ni].addEventListener('click', onNudge);
 
+  /* The one primary button changes job in place (lock it in → next
+     colour →), so the second click of an accidental double-click fires
+     the NEW action: it starts the next colour and takes the reveal —
+     the light switched off, the two fields side by side, the whole
+     lesson — with it. Ignore a repeat inside the guard window. */
+  var ACTION_GUARD_MS = 250;
+  var actionAt = 0;
   btnLock.addEventListener('click', function () {
+    var now = Date.now();
+    if (now - actionAt < ACTION_GUARD_MS) return;
+    actionAt = now;
     if (phase === 'adjust') { lockItem(); return; }
     if (phase !== 'reveal') return;
     if (itemIdx + 1 < ITEMS_PER_ROUND) { itemIdx += 1; startItem(); }
