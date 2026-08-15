@@ -387,11 +387,12 @@ a { color: inherit; }
    game-specific styles below this line
    ============================================================ */
 
-/* Colour Constancy — two fields (lying context vs honest grey),
-   HSL sliders, a lock-in button. All game colours (fields, chips,
-   slider tracks) are the artwork itself: painted inline by game.js
-   and deliberately identical in both themes, like a printed photo
-   taped onto the page. Chrome around them uses the theme tokens. */
+/* Colour Constancy — two fields (a scene under one coloured light
+   vs honest grey), HSL sliders with ±1 nudges, a lock-in button.
+   All game colours (fields, chips, anchors, slider tracks) are the
+   artwork itself: painted inline by game.js and deliberately
+   identical in both themes, like a printed photo taped onto the
+   page. Chrome around them uses the theme tokens. */
 
 .cc-wrap { display: flex; flex-direction: column; gap: 12px; }
 
@@ -400,6 +401,7 @@ a { color: inherit; }
 .cc-panel { margin: 0; min-width: 0; }
 
 .cc-field {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -407,6 +409,25 @@ a { color: inherit; }
   min-height: 200px;
   border: 1px solid var(--line);
   border-radius: 5px 12px 6px 11px;
+}
+
+/* anchor objects sharing the light — a white card, a grey block,
+   an off-hue prop; read the illuminant off them */
+.cc-anchors {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.cc-anchor {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 3px 7px 4px 6px;
 }
 
 .cc-cap {
@@ -456,26 +477,46 @@ a { color: inherit; }
 
 .cc-row {
   display: grid;
-  grid-template-columns: 44px 1fr 52px;
+  grid-template-columns: 44px 44px 1fr 44px 52px;
   align-items: center;
   gap: 10px;
 }
 .cc-row label { font-size: 0.72rem; font-weight: 700; color: var(--muted); }
 .cc-val { font-size: 0.72rem; font-weight: 700; text-align: right; }
 
-/* fat gradient bars — the whole 40px-tall control is the touch target */
+/* ±1 nudge steppers — exact landings for touch players (the whole
+   44px button is the target); ink on card clears AA in both themes */
+.cc-nudge {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px 9px 5px 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 1px 0 var(--shadow);
+}
+.cc-nudge:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 2px 0 var(--shadow); }
+.cc-nudge:disabled { opacity: 0.45; cursor: default; }
+
+/* fat gradient bars — the whole 44px-tall control is the touch target */
 .cc-slider {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 40px;
+  height: 44px;
   margin: 0;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 4px 10px 5px 9px;
   background: var(--card);
   cursor: pointer;
-  touch-action: none;
+  touch-action: pan-y; /* horizontal drags adjust; vertical flicks still scroll */
 }
 .cc-slider:disabled { opacity: 0.55; cursor: default; }
 
@@ -505,5 +546,9 @@ a { color: inherit; }
   .cc-fields { gap: 8px; }
   .cc-field { min-height: 150px; gap: 10px; }
   .cc-chip { width: 56px; height: 56px; }
-  .cc-row { grid-template-columns: 36px 1fr 44px; gap: 8px; }
+  .cc-anchors { bottom: 6px; gap: 8px; }
+  .cc-anchor { width: 20px; height: 20px; }
+  /* the ± buttons keep their full 44px target even on a 320px phone;
+     the readout column and the gaps give up the width instead */
+  .cc-row { grid-template-columns: 30px 44px 1fr 44px 38px; gap: 5px; }
 }

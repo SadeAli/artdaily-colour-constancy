@@ -61,8 +61,9 @@
                   <div class="cc-chip" id="ccCtxYours"></div>
                   <span class="cc-tag">yours</span>
                 </div>
+                <div class="cc-anchors" aria-hidden="true"><i class="cc-anchor" id="anch0"></i><i class="cc-anchor" id="anch1"></i><i class="cc-anchor" id="anch2"></i></div>
               </div>
-              <figcaption class="cc-cap">the patch — in context</figcaption>
+              <figcaption class="cc-cap" id="ccCtxCap">the scene — one coloured light over everything</figcaption>
             </figure>
             <figure class="cc-panel">
               <div class="cc-field" id="ccNeu">
@@ -75,7 +76,7 @@
                   <span class="cc-tag">true</span>
                 </div>
               </div>
-              <figcaption class="cc-cap">your swatch — on neutral grey</figcaption>
+              <figcaption class="cc-cap">your rebuild — the sliders paint this chip, on neutral grey</figcaption>
             </figure>
           </div>
 
@@ -84,17 +85,23 @@
           <div class="cc-sliders">
             <div class="cc-row">
               <label for="slH">hue</label>
+              <button class="cc-nudge" type="button" data-k="h" data-d="-1" aria-label="hue down 1 degree">−</button>
               <input class="cc-slider" id="slH" type="range" min="0" max="359" step="1" value="180" aria-label="hue, 0 to 359 degrees">
+              <button class="cc-nudge" type="button" data-k="h" data-d="1" aria-label="hue up 1 degree">+</button>
               <span class="cc-val" id="vaH">180°</span>
             </div>
             <div class="cc-row">
               <label for="slS">sat</label>
+              <button class="cc-nudge" type="button" data-k="s" data-d="-1" aria-label="saturation down 1 percent">−</button>
               <input class="cc-slider" id="slS" type="range" min="0" max="100" step="1" value="40" aria-label="saturation, 0 to 100 percent">
+              <button class="cc-nudge" type="button" data-k="s" data-d="1" aria-label="saturation up 1 percent">+</button>
               <span class="cc-val" id="vaS">40%</span>
             </div>
             <div class="cc-row">
               <label for="slL">light</label>
+              <button class="cc-nudge" type="button" data-k="l" data-d="-1" aria-label="lightness down 1 percent">−</button>
               <input class="cc-slider" id="slL" type="range" min="0" max="100" step="1" value="55" aria-label="lightness, 0 to 100 percent">
+              <button class="cc-nudge" type="button" data-k="l" data-d="1" aria-label="lightness up 1 percent">+</button>
               <span class="cc-val" id="vaL">55%</span>
             </div>
           </div>
@@ -110,9 +117,9 @@
       </div>
       <div class="howto" id="howTo" hidden>
         <p class="howto-cmd" aria-hidden="true"><span class="prompt">$</span> man colour-constancy</p>
-        <p>The loud background is pushing your eye — match what the patch <em>actually</em> is with the sliders, then lock it in. Four colours per round.</p>
-        <p>Scored by ΔE colour distance: dead-on is 100, off by ΔE 30 is 0. The reveal shows both colours side by side so you can watch the illusion collapse.</p>
-        <p>Studio tip: cover the surroundings with your hands, or squint at just the patch — context is lying to you.</p>
+        <p>One coloured light tints the whole scene — the ground, the white card, the grey block, the patch. Rebuild the patch’s <em>true</em> surface colour (what it would be under neutral light) with the sliders, then lock it in. Four colours per round. The ± buttons nudge a slider by exactly 1.</p>
+        <p>Scored by ΔE colour distance: dead-on is 100, off by ΔE 30 is 0. On reveal the light switches to neutral so you can watch the cast fall away — the readout also prints which way you leaned (hue / sat / light), and the round ends with your average bias.</p>
+        <p>Studio tip: this is colour constancy — discounting the illuminant. Whatever colour the white card shows IS the light; subtract that from everything else.</p>
       </div>
 
       <noscript><p class="hint">This drill needs JavaScript — nothing else, no trackers, no accounts.</p></noscript>
