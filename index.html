@@ -43,6 +43,7 @@
           <div class="hud-stat"><dt>round</dt><dd id="hudRound">–</dd></div>
           <div class="hud-stat"><dt>score</dt><dd id="hudScore">–</dd></div>
           <div class="hud-stat"><dt>best</dt><dd id="hudBest">–</dd></div>
+                <div class="hud-stat hud-input"><dd id="inputMode" hidden></dd></div>
         </dl>
       </div>
 
@@ -55,15 +56,20 @@
               <div class="cc-field" id="ccCtx">
                 <div class="cc-cell">
                   <div class="cc-chip cc-true" id="ccCtxTrue"></div>
-                  <span class="cc-tag">true</span>
+                  <span class="cc-tag" id="ccCtxTag">the patch</span>
                 </div>
                 <div class="cc-cell cc-cell-extra">
                   <div class="cc-chip" id="ccCtxYours"></div>
                   <span class="cc-tag">yours</span>
                 </div>
-                <div class="cc-anchors" aria-hidden="true"><i class="cc-anchor" id="anch0"></i><i class="cc-anchor" id="anch1"></i><i class="cc-anchor" id="anch2"></i></div>
+                <div class="cc-anchors">
+                  <span class="cc-anchor-cell"><i class="cc-anchor cc-anchor-card" id="anch0" role="img" aria-label="the white card — it is really white, so whatever colour it looks is the light"></i><span class="cc-anchor-cap">white card</span></span>
+                  <span class="cc-anchor-cell"><i class="cc-anchor" id="anch1" role="img" aria-label="the grey block — really a mid grey"></i><span class="cc-anchor-cap">grey block</span></span>
+                  <span class="cc-anchor-cell"><i class="cc-anchor" id="anch2" role="img" aria-label="a coloured prop sharing the same light"></i><span class="cc-anchor-cap">prop</span></span>
+                </div>
               </div>
               <figcaption class="cc-cap" id="ccCtxCap">the scene — one coloured light over everything</figcaption>
+              <p class="cc-help">the big square is <strong>the patch</strong>. the white card is really white — whatever colour it <em>looks</em> is the light. take that away from the patch, then build what is left on the right.</p>
             </figure>
             <figure class="cc-panel">
               <div class="cc-field" id="ccNeu">
@@ -76,7 +82,8 @@
                   <span class="cc-tag">true</span>
                 </div>
               </div>
-              <figcaption class="cc-cap">your rebuild — the sliders paint this chip, on neutral grey</figcaption>
+              <figcaption class="cc-cap">your rebuild — the sliders paint this chip, on honest grey</figcaption>
+              <p class="cc-help">this side has no coloured light on it at all. paint the patch as it would look under plain daylight.</p>
             </figure>
           </div>
 
@@ -117,9 +124,10 @@
       </div>
       <div class="howto" id="howTo" hidden>
         <p class="howto-cmd" aria-hidden="true"><span class="prompt">$</span> man colour-constancy</p>
-        <p>One coloured light tints the whole scene — the ground, the white card, the grey block, the patch. Rebuild the patch’s <em>true</em> surface colour (what it would be under neutral light) with the sliders, then lock it in. Four colours per round. The ± buttons nudge a slider by exactly 1.</p>
-        <p>Scored by ΔE colour distance: dead-on is 100, off by ΔE 30 is 0. On reveal the light switches to neutral so you can watch the cast fall away — the readout also prints which way you leaned (hue / sat / light), and the round ends with your average bias.</p>
-        <p>Studio tip: this is colour constancy — discounting the illuminant. Whatever colour the white card shows IS the light; subtract that from everything else.</p>
+        <p>One coloured light tints the whole scene — the ground, the white card, the grey block, the prop and the patch. The patch is the big square. Your job: work out what colour the patch <em>really</em> is — what it would look like under plain daylight — and build that on the right with the sliders, then lock it in. Four colours per round. The ± buttons nudge a slider by exactly 1, and so do the arrow keys.</p>
+        <p>The trick: the card labelled “white card” is genuinely white. So whatever colour it appears to be <em>is the colour of the light</em>. Take that away from everything else and what is left is the real colour. Painters call this discounting the light; your eye already does it for you in real life, which is exactly why it is hard to switch off when you are painting.</p>
+        <p>Scoring measures the lesson, not your slider hand. The bit of your miss that lies along the light's own direction — the light you failed to take off — is charged at full price; ordinary slider slop across it costs less than a third as much. So understanding the light and being a few degrees out beats being precise about the wrong colour. Dead-on is still exactly 100. On reveal the light switches off so you can watch the cast fall away, and the readout says how much of the light you left in, which way you leaned (hue / sat / light) and the raw ΔE. The round ends with your average lean.</p>
+        <p>Studio tip: the sliders start where the patch <em>looks</em>, not on some unrelated colour. Your job is to move away from what you see — which is the whole lesson.</p>
       </div>
 
       <noscript><p class="hint">This drill needs JavaScript — nothing else, no trackers, no accounts.</p></noscript>

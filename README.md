@@ -22,3 +22,29 @@ light.
 Run it: `python3 -m http.server 8080` in this folder, open `localhost:8080`.
 No build, no deps, no network. Part of [Art Daily](https://artdaily.sadeali.com/),
 a [SadeAli](https://sadeali.com/) experiment.
+
+## What changed in the input-fairness pass
+
+The three anchor objects are labelled on screen (white card / grey block
+/ prop) and the white card is drawn largest — following the drill's only
+instruction used to require finding three unlabelled 26px squares. The
+patch is named while you play. Scoring now measures the lesson rather
+than your slider hand: the part of your miss lying along the light's own
+direction is charged at full rate and ordinary slop across it at 30%, so
+understanding the light and being a few degrees out beats being precise
+about the wrong colour. The sliders open near what the patch LOOKS like
+(pushed further into the cast, so it is never a free score) rather than
+on an unrelated teal.
+
+## Input fairness
+
+Scores are only ever compared against your own history, so the drill
+eases its tolerances for the hardware in your hand and says which one it
+eased for (the "scoring for…" chip in the HUD). A pen keeps the strict
+reference; a mouse or trackpad, which pivots at the wrist and cannot
+creep, gets roughly double the room; a finger sits between. Start and
+grab zones move the other way — a screenless tablet needs the *biggest*
+targets, because the hand is out of sight. Relative tolerances carry an
+absolute pixel floor so a phone is never held to a stricter standard
+than a desktop for the same drill.
+

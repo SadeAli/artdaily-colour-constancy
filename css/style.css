@@ -39,7 +39,7 @@
   --hand: 'Caveat', 'Segoe Print', 'Comic Sans MS', cursive;
   --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
 
-  --game-accent: var(--coral);
+  --game-accent: var(--coral); /* TODO: pick this game's accent */
 }
 
 :root[data-theme="dark"] {
@@ -383,6 +383,20 @@ a { color: inherit; }
   }
 }
 
+/* The SDK fills this when it knows the input hardware. Scores are eased
+   per device, so the drill says which device it eased for. */
+.hud-input { min-width: 0; border: 0; background: none; padding: 5px 2px; display: flex; align-items: flex-end; }
+.hud-input dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  max-width: 8.5rem;
+  line-height: 1.25;
+}
+
 /* ============================================================
    game-specific styles below this line
    ============================================================ */
@@ -551,4 +565,79 @@ a { color: inherit; }
   /* the ± buttons keep their full 44px target even on a 320px phone;
      the readout column and the gaps give up the width instead */
   .cc-row { grid-template-columns: 30px 44px 1fr 44px 38px; gap: 5px; }
+}
+
+/* ============================================================
+   Tablet + phone gestures — shared hardening.
+   A slow, deliberate press is exactly the gesture that raises the
+   iOS copy/share callout over a drawing surface, and a quick second
+   tap on a control is exactly what zooms the sheet mid-round. Both
+   read to a beginner as "this page is broken", so both are shut off
+   here rather than left to the platform default.
+   ============================================================ */
+html, body { overscroll-behavior-y: contain; }
+
+.game-canvas {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+button, .btn {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;  /* a second quick tap must not zoom the sheet */
+}
+
+.btn { min-height: 44px; }     /* the phone tap-target floor */
+
+/* ---- the anchors are the drill's only instruction: label them ----
+   They used to be three unlabelled 26px squares inside an aria-hidden
+   div, and all three are tinted by the light, so none of them LOOKS
+   white. A beginner could not follow the one thing they were told. */
+.cc-anchors {
+  bottom: 8px;
+  gap: 14px;
+  pointer-events: auto;
+  align-items: flex-end;
+}
+.cc-anchor-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.cc-anchor-cap {
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  color: var(--ink);
+  white-space: nowrap;
+}
+/* the white card is the reference — make it the biggest object */
+.cc-anchor-card { width: 40px; height: 40px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 45%, transparent); }
+
+/* the patch is named while playing, not only after the score */
+#ccCtxTag { visibility: visible; }
+
+.cc-help {
+  margin: 4px 2px 0;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  color: color-mix(in srgb, var(--muted) 45%, var(--ink));
+}
+.cc-help strong { color: var(--ink); }
+
+/* the anchor row needs headroom now that it carries captions */
+.cc-field { min-height: 232px; padding-bottom: 12px; }
+
+@media (max-width: 560px) {
+  .cc-anchors { gap: 8px; }
+  .cc-anchor-cap { font-size: 0.5rem; padding: 1px 4px; }
+  .cc-anchor-card { width: 32px; height: 32px; }
 }

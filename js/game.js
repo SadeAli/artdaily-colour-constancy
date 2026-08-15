@@ -21,6 +21,11 @@
      measuring instrument, not part of the page chrome. */
   var NEUTRAL = { r: 127, g: 127, b: 127 };
   var NEUTRAL_GAINS = { r: 1, g: 1, b: 1 };
+  /* Only used if the lit appearance cannot be computed for some reason —
+     every item now opens on what the patch LOOKS like under the light,
+     so the player's job is visibly "move away from what you see", which
+     is the lesson. Opening on a fixed teal made it "find a colour from
+     scratch", four times a round. */
   var START_HSL = { h: 180, s: 40, l: 55 };
 
   /* ============================================================
@@ -88,6 +93,23 @@
     };
   }
 
+  /* sRGB 0–255 → HSL (h 0–359, s/l 0–100), integer: the exact triple the
+     sliders speak, so an opening pose can be handed straight to them. */
+  function rgbToHsl(rgb) {
+    var r = rgb.r / 255, g = rgb.g / 255, b = rgb.b / 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    var l = (mx + mn) / 2, h = 0, s = 0, denom = 1 - Math.abs(2 * l - 1);
+    if (d > 0 && denom > 0) {
+      s = d / denom;
+      if (mx === r) h = 60 * (((g - b) / d) % 6);
+      else if (mx === g) h = 60 * ((b - r) / d + 2);
+      else h = 60 * ((r - g) / d + 4);
+    }
+    if (!isFinite(h)) h = 0;
+    h = Math.round(((h % 360) + 360) % 360) % 360;
+    return { h: h, s: Math.round(clamp01(s) * 100), l: Math.round(clamp01(l) * 100) };
+  }
+
   /* sRGB 0–255 → CIE Lab (D65 white point). */
   function rgbToLab(rgb) {
     var r = srgb2lin(rgb.r), g = srgb2lin(rgb.g), b = srgb2lin(rgb.b);
@@ -108,9 +130,53 @@
     );
   }
 
-  /* 100 at ΔE 0, linearly down to 0 at ΔE 30. A ballpark match
-     (ΔE ~18) still lands ~40; ΔE ≤ 3 is a 90+ painter's eye. */
-  function scoreItem(dE) { return 100 * clamp01(1 - dE / 30); }
+  /* SCORE THE LESSON, NOT THE SLIDER HAND.
+     The old score was raw ΔE from the true colour, zeroing at 30 — and
+     that measured the wrong thing. ±8° of hue slop alone is worth about
+     ΔE 11, comparable to the entire cast, so a player who merely
+     HALF-IGNORED the light out-scored a player who understood it
+     perfectly and was 8° off. In a drill named after understanding.
+     So split the miss. The cast is a direction in Lab (seen − true).
+     The part of your error lying ALONG it is exactly "how much of the
+     light you failed to take off" — the thing this drill exists to
+     teach. The part lying across it is ordinary slider slop, which the
+     ± buttons exist to fix and which is not the lesson. Price the first
+     at full rate and the second at RESIDUAL_W of it. A perfect match is
+     still exactly 100, and copying what you see still collapses. */
+  var ZERO_ERR = 30;
+  var RESIDUAL_W = 0.3;
+
+  function labSub(p, q) { return { L: p.L - q.L, a: p.a - q.a, b: p.b - q.b }; }
+  function labDot(p, q) { return p.L * q.L + p.a * q.a + p.b * q.b; }
+  function labLen(v) { return Math.sqrt(labDot(v, v)); }
+
+  /* player / true / seen (the patch as this light actually shows it),
+     all sRGB → the effective error the score is built on. */
+  function constancyError(rgbPlayer, rgbTrue, rgbSeen) {
+    var T = rgbToLab(rgbTrue), P = rgbToLab(rgbPlayer), S = rgbToLab(rgbSeen);
+    var e = labSub(P, T), v = labSub(S, T), vl = labLen(v);
+    if (!(vl > 1e-6)) return labLen(e); /* no cast to discount: plain distance */
+    var along = labDot(e, v) / vl;
+    var res = Math.sqrt(Math.max(0, labDot(e, e) - along * along));
+    var err = Math.sqrt(along * along + RESIDUAL_W * RESIDUAL_W * res * res);
+    return isFinite(err) ? err : ZERO_ERR;
+  }
+
+  /* How much of the light the player left in, as a percentage of the
+     cast. 0 = fully discounted, 100 = copied what you saw, negative =
+     over-corrected. This is the sentence the reveal leads with. */
+  function castLeftPct(rgbPlayer, rgbTrue, rgbSeen) {
+    var T = rgbToLab(rgbTrue), P = rgbToLab(rgbPlayer), S = rgbToLab(rgbSeen);
+    var e = labSub(P, T), v = labSub(S, T), vv = labDot(v, v);
+    if (!(vv > 1e-9)) return 0;
+    var pct = 100 * labDot(e, v) / vv;
+    return isFinite(pct) ? pct : 0;
+  }
+
+  function scoreItem(err) {
+    if (!isFinite(err)) return 0; /* a broken number scores the floor, never NaN */
+    return 100 * clamp01(1 - err / ZERO_ERR);
+  }
 
   function scoreRound(itemScores) {
     var sum = 0;
@@ -192,6 +258,41 @@
     return best;
   }
 
+  /* WHERE THE SLIDERS OPEN. A fixed teal meant every item began by
+     hunting a colour from nowhere, four times a round, and taught
+     nothing. Opening on what the patch LOOKS like makes the job read as
+     "move away from what you see" — which IS the lesson — but the lit
+     appearance on its own would be a free 79/100 for pressing lock
+     immediately. So the opening is pushed further along the light's own
+     direction (the same cast, laid on again, at the seen lightness)
+     until it sits at least START_MIN_DE from the truth: recognisable as
+     "what you see, if anything more so", and provably worse than an
+     honest copy would be. */
+  var START_MIN_DE = 30;
+  var START_PUSH_TRIES = 8;
+  var START_FALLBACK_DEG = 42;
+
+  function startHslFor(it) {
+    if (!it) return { h: START_HSL.h, s: START_HSL.s, l: START_HSL.l };
+    var gains = lightGains(it.light.h, it.light.amp);
+    var seen = rgbToHsl(litRgb(it.c, gains));
+    var cur = { h: seen.h, s: seen.s, l: seen.l }, next, guard = 0;
+    function off() { return deltaE76(hslToRgb(cur), hslToRgb(it.c)); }
+    while (guard < START_PUSH_TRIES && off() < START_MIN_DE) {
+      next = rgbToHsl(litRgb(cur, gains));
+      /* hold the seen lightness: repeated gains would walk it to black */
+      cur = { h: next.h, s: next.s, l: seen.l };
+      guard += 1;
+    }
+    if (off() < START_MIN_DE) {
+      /* this light barely bit the patch — step the hue away from the
+         answer so the opening can never be a free score */
+      var dir = signedHueDiff(cur.h, it.c.h) >= 0 ? 1 : -1;
+      cur.h = ((cur.h + dir * START_FALLBACK_DEG) % 360 + 360) % 360;
+    }
+    return cur;
+  }
+
   /* ============================================================
      DOM wiring
      ============================================================ */
@@ -210,6 +311,7 @@
   var neuYours = document.getElementById('ccNeuYours');
   var neuTrue = document.getElementById('ccNeuTrue');
   var ctxCap = document.getElementById('ccCtxCap');
+  var ctxTag = document.getElementById('ccCtxTag');
   var readout = document.getElementById('ccReadout');
   var btnLock = document.getElementById('btnLock');
   var btnRound = document.getElementById('btnRound');
@@ -234,7 +336,7 @@
   /* ---- round state ---- */
   var round = 0, itemIdx = 0, items = [], itemScores = [], phase = 'idle';
   var player = { h: START_HSL.h, s: START_HSL.s, l: START_HSL.l };
-  var lastDE = 0, lastScore = 0, lastD = null;
+  var lastDE = 0, lastScore = 0, lastD = null, lastLeft = 0;
   var roundDeltas = [], roundBias = null;
 
   /* ---- painting (all generated colours applied inline here; theme-
@@ -261,6 +363,10 @@
       ctxCap.textContent = reveal
         ? 'the ' + hueName(it.light.h) + ' light switched off — true colours'
         : 'the scene — one coloured light over everything';
+      /* "true" during play would be a lie: on that side the patch is
+         showing its LIT appearance. It is only the true colour once the
+         light goes off. */
+      if (ctxTag) ctxTag.textContent = reveal ? 'true colour' : 'the patch';
     }
 
     /* slider tracks follow the player's colour so the search is
@@ -285,11 +391,19 @@
       readout.innerHTML = '';
       var strong = document.createElement('span');
       strong.className = 'cc-de'; /* accent via CSS token — AA on both themes */
-      strong.textContent = 'ΔE ' + lastDE.toFixed(1);
+      /* Lead with the lesson in words: how much of the coloured light
+         the player left in their answer. The raw distance follows. */
+      var left = Math.round(lastLeft);
+      strong.textContent = left <= 4 && left >= -4
+        ? 'you took the light off cleanly'
+        : (left > 4
+          ? 'you left ' + Math.min(150, left) + '% of the light in'
+          : 'you over-corrected by ' + Math.min(150, -left) + '%');
       readout.appendChild(strong);
       readout.appendChild(document.createTextNode(
-        ' → ' + Math.round(lastScore) + '/100 · hue ' + fmtDelta(lastD.h, '°') +
-        ' · sat ' + fmtDelta(lastD.s, '') + ' · light ' + fmtDelta(lastD.l, '')
+        ' — ' + Math.round(lastScore) + '/100 · hue ' + fmtDelta(lastD.h, '°') +
+        ' · sat ' + fmtDelta(lastD.s, '') + ' · light ' + fmtDelta(lastD.l, '') +
+        ' · ΔE ' + lastDE.toFixed(1)
       ));
       if (phase === 'done' && roundBias) {
         readout.appendChild(document.createElement('br'));
@@ -322,21 +436,25 @@
   /* ---- item / round flow ---- */
   function startItem() {
     phase = 'adjust';
-    player = { h: START_HSL.h, s: START_HSL.s, l: START_HSL.l };
+    player = startHslFor(items[itemIdx]);
     syncSliders();
     setAdjustEnabled(true);
     btnLock.disabled = false;
     btnLock.textContent = 'lock it in';
     hint.textContent = 'colour ' + (itemIdx + 1) + ' of ' + ITEMS_PER_ROUND +
-      ' — read the light off the white card, rebuild the patch’s true colour, lock it in.';
+      (itemIdx === 0
+        ? ' — the card labelled “white card” is really white, so whatever colour it LOOKS is the light. Take that away from the patch and build what is left on the right. The sliders start near what you see; your job is to move away from it.'
+        : ' — read the light off the white card, take it off the patch, lock in what is left.');
     paint();
   }
 
   function lockItem() {
     phase = 'reveal';
     var it = items[itemIdx];
+    var seen = litRgb(it.c, lightGains(it.light.h, it.light.amp));
     lastDE = deltaE76(hslToRgb(player), hslToRgb(it.c));
-    lastScore = scoreItem(lastDE);
+    lastLeft = castLeftPct(hslToRgb(player), hslToRgb(it.c), seen);
+    lastScore = scoreItem(constancyError(hslToRgb(player), hslToRgb(it.c), seen));
     lastD = {
       h: signedHueDiff(player.h, it.c.h),
       s: player.s - it.c.s,
@@ -429,12 +547,25 @@
     toastTimer = setTimeout(function () { toast.hidden = true; }, 2200);
   }
 
-  /* ---- chrome wiring ---- */
+  /* ---- chrome wiring ----
+     A mid-round misclick must never silently eat locked work, but a
+     native confirm() is a jarring OS box inside the hub's iframe player.
+     Same inline two-press confirm the sibling drill uses instead. */
+  var roundBtnHtml = btnRound.innerHTML;
+  var confirmTimer = null;
+  function disarmConfirm() {
+    clearTimeout(confirmTimer);
+    confirmTimer = null;
+    btnRound.innerHTML = roundBtnHtml;
+  }
   btnRound.addEventListener('click', function () {
-    /* a mid-round misclick must never silently eat locked work */
-    if (phase !== 'done' && itemScores.length > 0 &&
-        !window.confirm('Abandon this round? ' + itemScores.length + ' locked colour' +
-          (itemScores.length === 1 ? '' : 's') + ' will be lost.')) return;
+    var midRound = phase !== 'done' && itemScores.length > 0;
+    if (midRound && confirmTimer === null) {
+      btnRound.textContent = 'start over? press again';
+      confirmTimer = setTimeout(disarmConfirm, 2600);
+      return;
+    }
+    disarmConfirm();
     newRound();
   });
 
