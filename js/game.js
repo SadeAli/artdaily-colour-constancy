@@ -581,8 +581,17 @@
     var k = btn.dataset.k;
     var d = parseInt(btn.dataset.d, 10) || 0;
     if (k === 'h') player.h = ((player.h + d) % 360 + 360) % 360;
-    else if (k === 's' || k === 'l') player[k] = Math.max(0, Math.min(100, player[k] + d));
-    else return false;
+    else if (k === 's' || k === 'l') {
+      /* A press that cannot move the value must report that it did
+         nothing, or it arms a walk that repaints both fields and all
+         three gradient tracks every NUDGE_FAST_MS for as long as a thumb
+         rests on a stepper that is already at 0 or 100 — the phone is
+         where the long holds happen and where that work costs most.
+         Hue wraps, so only sat and light have a rail to sit on. */
+      var was = player[k];
+      player[k] = Math.max(0, Math.min(100, player[k] + d));
+      if (player[k] === was) return false;
+    } else return false;
     syncSliders();
     paint();
     return true;

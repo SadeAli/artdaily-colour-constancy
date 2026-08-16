@@ -526,6 +526,18 @@ a { color: inherit; }
   width: 44px;
   height: 44px;
   padding: 0;
+  /* THE HOLD IS THE POINT, SO THE PAGE MAY NOT STEAL IT.
+     These are hold-to-repeat buttons: on a phone the hue track is
+     1.6°/px, so landing exactly is what the walk is FOR, and a long
+     haul is a multi-second press. The shared `button { touch-action:
+     manipulation }` rule below leaves pan-y live, so a few pixels of
+     thumb drift during that press hands the gesture to the scroller,
+     the browser fires pointercancel, and the walk dies mid-haul — on
+     the one device that needs it most. setPointerCapture cannot save
+     it: the compositor claims the touch before the main thread ever
+     sees the move. `none` keeps the press on the button. Scrolling is
+     unaffected everywhere else on the sheet. */
+  touch-action: none;
   border: 1px solid var(--line);
   border-radius: 4px 9px 5px 8px;
   background: var(--card);
