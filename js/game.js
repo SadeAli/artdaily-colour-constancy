@@ -484,6 +484,14 @@
     }
   }
 
+  /* A RANGE WITH NO aria-valuetext IS READ AS A PERCENTAGE OF ITS TRACK.
+     That is right for sat and light by luck and wrong for hue by a mile:
+     hue 180 of 359 is announced as "50%", which is neither the number on
+     screen (180°) nor a percentage of anything the player set — and hue is
+     the axis this whole drill turns on. aria-valuetext replaces the
+     computed reading with the real one, in the unit the visible readout
+     and the ± buttons already use. Written on every sync, so the spoken
+     value can never drift from the painted chip. */
   function syncSliders() {
     slH.value = String(player.h);
     slS.value = String(player.s);
@@ -491,6 +499,9 @@
     vaH.textContent = player.h + '°';
     vaS.textContent = player.s + '%';
     vaL.textContent = player.l + '%';
+    slH.setAttribute('aria-valuetext', player.h + (player.h === 1 ? ' degree' : ' degrees'));
+    slS.setAttribute('aria-valuetext', player.s + ' percent');
+    slL.setAttribute('aria-valuetext', player.l + ' percent');
   }
 
   function setAdjustEnabled(on) {
@@ -743,18 +754,36 @@
      A mid-round misclick must never silently eat locked work, but a
      native confirm() is a jarring OS box inside the hub's iframe player.
      Same inline two-press confirm the sibling drill uses instead. */
+  /* ARMING WAS INVISIBLE TO ANYONE NOT WATCHING THE BUTTON. The only
+     signal that the first press had armed anything was the button's own
+     label — and an accessible name that changes under a focused button is
+     not re-announced by any screen reader. So the press read as "nothing
+     happened", and a player who then waited out the window pressed again,
+     re-armed, heard nothing again, and could never reach a new round at
+     all. The hint is this drill's live region, so the arming is said
+     there; the line it replaced goes back when the arming lapses, unless
+     something newer (a lock, a finished round) has already claimed it.
+     The window matches the sibling drill that already did this — 2.6s is
+     not long enough for a polite announcement to finish and still leave
+     time to press. */
+  var CONFIRM_MS = 4500;
   var roundBtnHtml = btnRound.innerHTML;
-  var confirmTimer = null;
+  var confirmTimer = null, confirmSaid = '', hintBeforeConfirm = '';
   function disarmConfirm() {
     clearTimeout(confirmTimer);
     confirmTimer = null;
     btnRound.innerHTML = roundBtnHtml;
+    if (confirmSaid && hint.textContent === confirmSaid) hint.textContent = hintBeforeConfirm;
+    confirmSaid = '';
   }
   btnRound.addEventListener('click', function () {
     var midRound = phase !== 'done' && itemScores.length > 0;
     if (midRound && confirmTimer === null) {
       btnRound.textContent = 'start over? press again';
-      confirmTimer = setTimeout(disarmConfirm, 2600);
+      hintBeforeConfirm = hint.textContent;
+      confirmSaid = 'that scraps this round — press “new round” again to start over, or carry on.';
+      hint.textContent = confirmSaid;
+      confirmTimer = setTimeout(disarmConfirm, CONFIRM_MS);
       return;
     }
     disarmConfirm();
