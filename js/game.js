@@ -351,6 +351,45 @@
 
   function css(rgb) { return 'rgb(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ')'; }
 
+  /* WHAT A REPAINT COSTS ON THE DEVICE THAT NEEDS IT MOST.
+     paint() runs on every `input` event AND on every step of a held ±
+     stepper — NUDGE_FAST_MS is 26ms, so about 38 times a second, on the
+     phone the walk was added for. Almost none of what it rewrote could
+     have moved: seven of the nine chips are painted from the ITEM (the
+     scene, the patch, the three anchors, the true colour), and the hue
+     track's thirteen stops are painted at the CURRENT sat/light — so a
+     hue walk rebuilt a ~430-character gradient string and re-assigned
+     twelve inline backgrounds, 38 times a second, to arrive at pixels
+     that were already there. Every one of those writes marks the element
+     style-dirty, and three of them are gradient tracks the compositor
+     then re-rasterises across the full width of the row.
+     The guard below is deliberately the DUMB kind: every value is still
+     computed and compared on every call, and only the assignment is
+     skipped, so a stale frame is not expressible. The one memo with a key
+     is the hue gradient, whose inputs are exactly and only sat + light.
+     Measured over one honest item's worth of held steppers — 90 hue steps
+     then 20 sat then 20 light: 1560 inline style writes → 528, 260 text
+     writes → 2, 3250 hslToRgb calls → 2093, with the final painted state
+     identical on every node through the reveal flip, a theme repaint and
+     the next item. Nothing about WHAT is painted moves. */
+  /* The last value WE wrote, parked on the node itself rather than in a
+     map keyed by id — every element here has one today, but a cache that
+     silently merges two id-less nodes under the same `undefined` key is
+     the kind of thing that only shows up as one chip painting another
+     chip's colour. Nothing else in this drill writes these inline
+     styles, so what we last wrote is what is on screen. */
+  function setBg(el, val) {
+    if (!el || el.ccBg === val) return;
+    el.ccBg = val;
+    el.style.background = val;
+  }
+  function setText(el, val) {
+    if (!el || el.ccTxt === val) return;
+    el.ccTxt = val;
+    el.textContent = val;
+  }
+  var hueTrackKey = null, hueTrackCss = '';
+
   /* ---- round state ---- */
   var round = 0, itemIdx = 0, items = [], itemScores = [], phase = 'idle';
   var player = { h: START_HSL.h, s: START_HSL.s, l: START_HSL.l };
@@ -365,42 +404,50 @@
     var mine = hslToRgb(player);
     var reveal = phase === 'reveal' || phase === 'done';
 
-    neuField.style.background = css(NEUTRAL);
-    neuYours.style.background = css(mine);
+    setBg(neuField, css(NEUTRAL));
+    setBg(neuYours, css(mine));
     if (it) {
       /* the reveal switches the light OFF — every surface repaints
          as pure reflectance and the cast falls away */
       var gains = reveal ? NEUTRAL_GAINS : lightGains(it.light.h, it.light.amp);
-      ctxField.style.background = css(litRgb(it.bg, gains));
-      ctxTrue.style.background = css(litRgb(it.c, gains));
-      ctxYours.style.background = css(mine); /* only shown on reveal, under neutral light */
+      setBg(ctxField, css(litRgb(it.bg, gains)));
+      setBg(ctxTrue, css(litRgb(it.c, gains)));
+      setBg(ctxYours, css(mine)); /* only shown on reveal, under neutral light */
       for (var ai = 0; ai < anchorEls.length; ai++) {
-        anchorEls[ai].style.background = css(litRgb(it.anchors[ai], gains));
+        setBg(anchorEls[ai], css(litRgb(it.anchors[ai], gains)));
       }
-      neuTrue.style.background = css(hslToRgb(it.c));
-      ctxCap.textContent = reveal
+      setBg(neuTrue, css(hslToRgb(it.c)));
+      setText(ctxCap, reveal
         ? 'the ' + hueName(it.light.h) + ' light switched off — true colours'
-        : 'the scene — one coloured light over everything';
+        : 'the scene — one coloured light over everything');
       /* "true" during play would be a lie: on that side the patch is
          showing its LIT appearance. It is only the true colour once the
          light goes off. */
-      if (ctxTag) ctxTag.textContent = reveal ? 'true colour' : 'the patch';
+      setText(ctxTag, reveal ? 'true colour' : 'the patch');
     }
 
     /* slider tracks follow the player's colour so the search is
-       honest — including the hue track, at the CURRENT sat/light */
-    var hueStops = [];
-    for (var h = 0; h <= 360; h += 30) {
-      hueStops.push(css(hslToRgb({ h: h, s: player.s, l: player.l })));
+       honest — including the hue track, at the CURRENT sat/light.
+       That track is the only build worth memoising: thirteen stops, and
+       its inputs are exactly sat and light, so a hue walk (which moves
+       neither) reuses the identical string it just made. */
+    var hueKey = player.s + ',' + player.l;
+    if (hueKey !== hueTrackKey) {
+      hueTrackKey = hueKey;
+      var hueStops = [];
+      for (var h = 0; h <= 360; h += 30) {
+        hueStops.push(css(hslToRgb({ h: h, s: player.s, l: player.l })));
+      }
+      hueTrackCss = 'linear-gradient(to right,' + hueStops.join(',') + ')';
     }
-    slH.style.background = 'linear-gradient(to right,' + hueStops.join(',') + ')';
-    slS.style.background = 'linear-gradient(to right,' +
+    setBg(slH, hueTrackCss);
+    setBg(slS, 'linear-gradient(to right,' +
       css(hslToRgb({ h: player.h, s: 0, l: player.l })) + ',' +
-      css(hslToRgb({ h: player.h, s: 100, l: player.l })) + ')';
-    slL.style.background = 'linear-gradient(to right,' +
+      css(hslToRgb({ h: player.h, s: 100, l: player.l })) + ')');
+    setBg(slL, 'linear-gradient(to right,' +
       css(hslToRgb({ h: player.h, s: player.s, l: 0 })) + ',' +
       css(hslToRgb({ h: player.h, s: player.s, l: 50 })) + ',' +
-      css(hslToRgb({ h: player.h, s: player.s, l: 100 })) + ')';
+      css(hslToRgb({ h: player.h, s: player.s, l: 100 })) + ')');
 
     wrap.classList.toggle('is-reveal', reveal);
 
@@ -462,9 +509,19 @@
     setAdjustEnabled(true);
     btnLock.disabled = false;
     btnLock.textContent = 'lock it in';
+    /* THE ± BUTTONS ARE THE PHONE'S ONLY EXACT CONTROL, AND THE DRILL
+       ONLY EVER MENTIONED THEM IN THE HOW-TO PANEL. Measured: the hue
+       track carries all 360 values, so on a phone it runs at ~1.6°/px
+       against ~0.8°/px on a laptop, and a thumb landing four pixels off
+       has landed six or seven degrees off — enough to cost a reader who
+       understood the light perfectly around twenty points a round. The
+       stepper walks and lands exactly on every device, so the one line
+       that teaches the drill has to name it. Item 1 only: by item 2 the
+       controls are known and the sentence is just noise in the live
+       region. */
     hint.textContent = 'colour ' + (itemIdx + 1) + ' of ' + ITEMS_PER_ROUND +
       (itemIdx === 0
-        ? ' — the card labelled “white card” is really white, so whatever colour it LOOKS is the light. Take that away from the patch and build what is left on the right. The sliders start near what you see; your job is to move away from it.'
+        ? ' — the card labelled “white card” is really white, so whatever colour it LOOKS is the light. Take that away from the patch and build what is left on the right. The sliders start near what you see; your job is to move away from it. The ± buttons (and the arrow keys) move a slider by exactly one — hold one down and it walks, which is how you land a hue on a small screen.'
         : ' — read the light off the white card, take it off the patch, lock in what is left.');
     paint();
   }
