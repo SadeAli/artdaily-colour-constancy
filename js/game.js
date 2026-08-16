@@ -517,7 +517,15 @@
     var res = ArtDaily.report(scoreRound(itemScores));
     hudScore.textContent = String(res.score);
     hudBest.textContent = res.best === null ? '–' : String(res.best);
-    hint.textContent = 'Round done — the bias line under the chips is your eye’s average lean. Press “new round” to go again.';
+    /* THE HINT IS THE ONLY SPOKEN CHANNEL. The score used to reach a
+       screen reader through the toast, which was its own polite region —
+       so the player heard this sentence and then, queued behind it, the
+       number again. The toast is a sticker now (aria-hidden, like the
+       template's), which means the number has to be said HERE or not at
+       all. Lead with it, the way the sibling reveal line already does. */
+    hint.textContent = (res.isNewBest ? 'New best! ' : 'Round done — ') + res.score +
+      '/100. The bias line under the chips is your eye’s average lean.' +
+      ' Press “new round” to go again.';
     btnRound.classList.add('btn-primary');
     showToast((res.isNewBest ? 'new best! ' : 'score ') + res.score + ' / 100', res.isNewBest);
     paint();
